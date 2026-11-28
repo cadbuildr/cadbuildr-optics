@@ -1,0 +1,39 @@
+[project]
+name = "cadbuildr-optics"
+version = "0.1.0"
+description = "Optomechanics for CADbuildr, compatible with the Thorlabs-style ecosystem: breadboards and table envelopes, 1/2\" posts and post holders, SM-threaded lens mounts and tubes, kinematic and rotation mounts, 30/60 mm cage systems, translation stage envelopes, spherical lenses as true solids and paraxial checks"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10.0,<4.0.0"
+authors = [
+    {name = "CADbuildr Team"},
+]
+dependencies = [
+    "cadbuildr-foundation>=0.3.0,<0.4.0",
+    "cadbuildr-stdlib>=0.5.0,<0.6.0",
+]
+
+# Library discovery (cadbuildr.foundation.library): id = import root.
+[project.entry-points."cadbuildr.libraries"]
+optics = "cadbuildr.optics"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "cadbuildr",
+]
+
+[build-system]
+requires = [
+    "hatchling>=1.27.0",
+]
+build-backend = "hatchling.build"
