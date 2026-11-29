@@ -19,10 +19,13 @@ PARTS = [
     O.RotationMountRotor, O.CageRod, O.CagePlate, O.CageCube, O.LensTube, O.LensTubeCoupler,
     O.ThreadAdapter, O.StageBaseEnvelope, O.StagePlatformEnvelope, O.StageActuatorEnvelope,
     O.PlanoConvexLens, O.BiConvexLens, O.SphericalLens, O.FlatMirror, O.BeamsplitterCube,
+    O.FibreAdapterPlate, O.FibreConnectorEnvelope, O.FibreCollimator, O.CollimatorAdapter, O.LeverIris,
+    O.FixedFilterMount, O.RightAngleBracket, O.BasePlate, O.KCBBody, O.KCBPlate, O.FineAdjuster,
+    O.CageXYFrame, O.CageXYRing, O.RotationPlatformBase, O.RotationPlatformTop,
 ]  # fmt: skip
 ASSEMBLIES = [
     O.PostAssembly, O.KinematicMirrorMount, O.RotationMount, O.TranslationStage, O.MountedLens,
-    O.BeamExpander, O.CageCollimator,
+    O.BeamExpander, O.CageCollimator, O.KinematicCageMirror, O.CageXYMount, O.RotationPlatform,
 ]  # fmt: skip
 
 
@@ -70,7 +73,7 @@ def test_every_preset_builds():
             result = evaluate({"item": item["id"], "inputs": config["values"]})
             assert result["ok"], (item["id"], config, result)
             n += 1
-    assert n > 150
+    assert n > 190
 
 
 @pytest.mark.parametrize(
@@ -100,6 +103,12 @@ def test_every_preset_builds():
         ("optics:TranslationStage", {"kind": "dovetail", "position": -5}),
         ("optics:BeamExpander", {"f2": "LA1509 f=100", "hole_detail": "none"}),
         ("optics:CageCollimator", {"lens": "LA1951 f=25.4", "rod_length": 50.8}),
+        ("optics:FibreAdapterPlate", {"series": "SM05", "connector": "SMA"}),
+        ("optics:LeverIris", {"aperture": 2.5}),
+        ("optics:CageXYMount", {"x": -0.5, "z": 1.0}),
+        ("optics:RotationPlatform", {"system": "metric", "angle": 120}),
+        ("optics:CagePlate", {"cage": "16mm", "system": "imperial"}),
+        ("optics:CageRod", {"length": 38.1, "cage": "16mm"}),
     ],
 )
 def test_eval(item, inputs):
@@ -139,6 +148,14 @@ KERNEL = os.environ.get("CADBUILDR_OPTICS_KERNEL")  # e.g. http://localhost:8091
         lambda: O.LensTube("SM1", 25.4),
         lambda: O.PlanoConvexLens(),
         lambda: O.BeamsplitterCube(),
+        lambda: O.FibreAdapterPlate("SM1", "FC/APC"),
+        lambda: O.FibreCollimator(),
+        lambda: O.LeverIris(3.0),
+        lambda: O.RightAngleBracket(),
+        lambda: O.BasePlate("BA2"),
+        lambda: O.KCBBody(),
+        lambda: O.CageXYFrame(),
+        lambda: O.CagePlate("16mm"),
     ],
 )
 def test_kernel_volume_matches_closed_form(make):  # pragma: no cover - needs a kernel

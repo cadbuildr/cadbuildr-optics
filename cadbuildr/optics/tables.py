@@ -66,6 +66,9 @@ SCREW_NAMES: Dict[str, str] = {
     "4-40": "#4-40",
     "#4-40": "#4-40",
     "1/4-20": "1/4-20",
+    "2-56": "#2-56",
+    "#2-56": "#2-56",
+    "M2": "M2",
     "M3": "M3",
     "M4": "M4",
     "M6": "M6",
@@ -275,6 +278,9 @@ ROTATION_MOUNTS = {
 # system: rod Ø, rod spacing (square), plate square, plate thickness, bore
 # thread, rod end thread, corner chamfer (Estimated).
 CAGES = {
+    # 16 mm (SM05) cage: SP02-style plate 0.35" thick and 0.98" square
+    # (stated); rods on 16 mm (Thorlabs cage table); Ø4 mm SR rods.
+    "16mm": {"rod_d": 4.0, "spacing": 16.0, "plate": 0.98 * IN, "thick": 0.35 * IN, "thread": "SM05", "rod_thread": "2-56", "chamfer": 0.06 * IN},
     "30mm": {"rod_d": 6.0, "spacing": 30.0, "plate": 1.60 * IN, "thick": 0.35 * IN, "thread": "SM1", "rod_thread": "4-40", "chamfer": 0.12 * IN},
     "60mm": {"rod_d": 6.0, "spacing": 60.0, "plate": 2.80 * IN, "thick": 0.50 * IN, "thread": "SM2", "rod_thread": "4-40", "chamfer": 0.18 * IN},
 }  # fmt: skip
@@ -286,6 +292,19 @@ CAGE_RODS = {
     "ER10": 10.0 * IN, "ER12": 12.0 * IN,
 }  # fmt: skip
 CAGE_ROD_TAP_DEPTH = 0.20 * IN  # Estimated
+# 16 mm cage SR-series rod lengths (inch); Ø4 mm, 2-56 end taps (Estimated).
+MINI_CAGE_RODS = {
+    "SR05": 0.5 * IN, "SR1": 1.0 * IN, "SR1.5": 1.5 * IN, "SR2": 2.0 * IN,
+    "SR3": 3.0 * IN, "SR4": 4.0 * IN, "SR6": 6.0 * IN,
+}  # fmt: skip
+# Post / mounting tap of a cage plate per cage and system: the 16 mm plates
+# take 4-40 / M3 (SP02: stated), the 30 / 60 mm plates 8-32 / M4. Locking
+# setscrews: 2-56 / M2 on the 16 mm cage (Estimated).
+CAGE_POST_TAP = {
+    "16mm": {"imperial": "4-40", "metric": "M3", "depth": 4.0, "lock": {"imperial": "2-56", "metric": "M2"}},
+    "30mm": {"imperial": "8-32", "metric": "M4", "depth": 6.0, "lock": {"imperial": "8-32", "metric": "M4"}},
+    "60mm": {"imperial": "8-32", "metric": "M4", "depth": 6.0, "lock": {"imperial": "8-32", "metric": "M4"}},
+}  # fmt: skip
 # Cage cube (C4W / LC6W-style): edge length and rod hole depth (Estimated).
 CAGE_CUBES = {
     "30mm": {"edge": 1.65 * IN, "rod_depth": 0.40 * IN},
@@ -359,3 +378,78 @@ MIRRORS = {"1/2in": (0.5 * IN, 6.0), "1in": (1.0 * IN, 6.0), "2in": (2.0 * IN, 1
 MIRROR_BEVEL = 0.25  # protective bevel (Estimated)
 # Beamsplitter cubes: edge (BS0xx: 1/2", 1", 10 mm, 20 mm).
 CUBES = {"10mm": 10.0, "1/2in": 0.5 * IN, "20mm": 20.0, "1in": 1.0 * IN}
+
+# --------------------------------------------------------------------------- #
+# wave 2: fibre, apertures, brackets, cage mounts, rotation platforms
+# --------------------------------------------------------------------------- #
+#
+# Sources (public pages, read 2026-11; dimensions a drawing would give but
+# no page states are marked Estimated where they are used):
+#
+# * Fibre adapter plates SM1FC / SM1FCA / SM1SMA and SM05FC / SM05FCA /
+#   SM05SMA: https://www.thorlabs.com/terminated-fiber-adapters and
+#   https://www.thorlabs.com/thorproduct.cfm?partnumber=SM1FCA (external
+#   SM1 / SM05 thread; FC/APC plates have a 4 deg mechanical angle; wide
+#   2.2 mm FC key; two blind spanner dimples on the front; unthreaded disk
+#   thicknesses FC/PC 2.5 mm, FC/APC 2.5 mm (Ø1") / 1.5 mm (Ø1/2"), SMA
+#   3.2 mm; HASMA barrel 1/4"-36).
+# * Connector standards: FC coupling thread M8 x 0.75, Ø2.5 mm ferrule
+#   (IEC 61754-13); SMA 905 coupling thread 1/4"-36 UNS, Ø3.175 mm ferrule
+#   (IEC 61754-22).
+# * Fixed-focus collimators F220FC-1550:
+#   https://www.thorlabs.com/fixed-focus-collimation-packages-fcpc-connectors
+#   (Ø11 mm housing, M11 x 0.5 external thread, f = 11.29 mm, NA 0.24);
+#   AD11F (SM1-threaded adapter with a Ø11.0 mm (0.43") bore):
+#   https://www.thorlabs.com/thorproduct.cfm?partnumber=AD11F.
+# * Lever iris SM1D12D (Ø0.8 - Ø12 mm, SM1 lens-tube compatible):
+#   https://www.thorlabs.com/thorproduct.cfm?partnumber=SM1D12D and
+#   https://www.3doptix.com/catalog/optomechanics/mount-accessories/thorlabs/SM1D12D.
+# * Fixed filter / mirror mount FMP1 (Ø1" optics, Ø0.94" (23.9 mm) clear
+#   aperture, 8-32 / M4 post tap): https://www.thorlabs.com/thorproduct.cfm?partnumber=FMP1.
+# * Right-angle plate AP90 (face A: four 1/4"-20 (M6) clearance slots, seven
+#   1/4"-20 (M6) taps, two counterbores; face B: two 1.30" (34 mm) long
+#   clearance slots, two counterbores): https://www.thorlabs.com/thorproduct.cfm?partnumber=AP90.
+# * Mounting bases BA1 (1" x 3" x 3/8") / BA2 (2" x 3" x 3/8"), bottom
+#   relief cut: https://www.thorlabs.com/thorproduct.cfm?partnumber=BA2.
+# * Kinematic cage mirror mount KCB1 (30 mm cage, Ø1" optic, two 3/16"-100
+#   adjusters, +/-4 deg, four 4-40 tapped rod holes, one 8-32 and one
+#   1/4"-20 tap): https://www.thorlabs.com/thorproduct.cfm?partnumber=KCB1
+#   and https://www.3doptix.com/catalog/optomechanics/cage-components/thorlabs/KCB1.
+# * Cage XY translator CXY1 (+/-1 mm, SM1 bore, two 3/16"-100 adjusters):
+#   https://www.thorlabs.com/thorproduct.cfm?partnumber=CXY1.
+# * Rotation platform RP01 (Ø2" platform, 2.45" square base, 0.63" platform
+#   height, 8-32 (M4) and 1/4"-20 (M6) platform taps, 360 deg, 2 deg scale):
+#   https://www.thorlabs.com/thorproduct.cfm?partnumber=RP01.
+
+# Fibre connectors: coupling thread (name, major Ø, pitch), ferrule Ø,
+# key slot width (FC), mechanical angle of the ferrule bore (deg).
+# ``reach``: how far the ferrule end sits below the connector's reference
+# face (where the coupling nut stops); a bulkhead puts the ferrule end
+# flush with its rear face, so the receptacle boss is ``reach`` minus the
+# disk thickness tall. Estimated: reach.
+FIBRE_CONNECTORS: Dict[str, Dict] = {
+    "FC/PC": {"thread": "M8x0.75", "major": 8.0, "pitch": 0.75, "ferrule": 2.5, "key_w": 2.2, "angle": 0.0, "reach": 8.5},
+    "FC/APC": {"thread": "M8x0.75", "major": 8.0, "pitch": 0.75, "ferrule": 2.5, "key_w": 2.2, "angle": 4.0, "reach": 8.5},
+    "SMA": {"thread": '1/4"-36', "major": 0.25 * IN, "pitch": IN / 36, "ferrule": 3.175, "key_w": None, "angle": 0.0, "reach": 9.7},
+}  # fmt: skip
+# Disk thickness per SM series and connector (stated for the unthreaded
+# Ø1" / Ø1/2" disks of the same family).
+FIBRE_DISK_T = {
+    "SM1": {"FC/PC": 2.5, "FC/APC": 2.5, "SMA": 3.2},
+    "SM05": {"FC/PC": 2.5, "FC/APC": 1.5, "SMA": 3.2},
+}
+FIBRE_KEY_DEPTH = 2.0  # Estimated
+FIBRE_DIMPLE = (1.0, 0.8)  # Estimated spanner dimple Ø x depth
+
+# Fixed-focus collimators (F220-style): housing Ø, thread, focal length
+# (stated for F220FC-1550; the APC / SMA packages are taken as the same
+# optic), clear aperture and length (Estimated; the F220SMA drawing gives
+# 18.2 mm).
+COLLIMATORS = {
+    "F220FC-1550": {"connector": "FC/PC", "d": 11.0, "thread": "M11x0.5", "f": 11.29, "ca": 5.5, "length": 18.2},
+    "F220APC-1550": {"connector": "FC/APC", "d": 11.0, "thread": "M11x0.5", "f": 11.29, "ca": 5.5, "length": 18.2},
+    "F220SMA-1550": {"connector": "SMA", "d": 11.0, "thread": "M11x0.5", "f": 11.29, "ca": 5.5, "length": 18.2},
+}  # fmt: skip
+
+# Lever iris (SM1D12D-style): aperture range stated; housing Estimated.
+IRIS_RANGE = (0.8, 12.0)

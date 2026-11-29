@@ -1,10 +1,12 @@
-"""Cage systems: 30 mm (Ø6 mm rods on a 30 mm square, SM1 plates) and
-60 mm (Ø6 mm rods on 60 mm, SM2 plates).
+"""Cage systems: 16 mm (Ø4 mm rods on a 16 mm square, SM05 plates), 30 mm
+(Ø6 mm rods on a 30 mm square, SM1 plates) and 60 mm (Ø6 mm rods on
+60 mm, SM2 plates).
 
 Cage element frame (as the mounts): mounting face z = 0 with the post tap
 at the origin, beam along +Y, cage axis at half the plate height.
 
-* :class:`CageRod` -- ER-series compatible Ø6 mm rod, 4-40 taps both ends.
+* :class:`CageRod` -- ER-series compatible Ø6 mm rod, 4-40 taps both
+  ends (SR-style Ø4 mm rod with ``cage="16mm"``).
 * :class:`CagePlate` -- CP33 / LCP-style plate: chamfered square, SM
   internal thread through (cosmetic), four rod bores with side locking
   setscrew taps, post tap.
@@ -34,9 +36,11 @@ from .tables import (
     CAGE_CUBES,
     CAGE_ROD_CLEAR,
     CAGE_ROD_TAP_DEPTH,
+    CAGE_POST_TAP,
     CAGE_RODS,
     CAGES,
     IN,
+    MINI_CAGE_RODS,
     SYSTEM_THREADS,
 )
 
@@ -53,58 +57,76 @@ def rod_positions(cage: str):
     return [(-s, -s), (s, -s), (s, s), (-s, s)]
 
 
+ROD_CAGES = {"30mm": "ER", "60mm": "ER", "16mm": "SR"}
+
+
 @part(
     category="Optics/Cage",
     name="Cage rod",
-    standard="Thorlabs ER-series compatible: Ø6 mm rod, 4-40 taps both ends",
-    configurations={f"{k}-compatible": {"length": v} for k, v in CAGE_RODS.items()},
+    standard="Thorlabs ER-series (Ø6 mm, 4-40 taps) / SR-series (Ø4 mm, 16 mm cage) compatible",
+    configurations={
+        **{f"{k}-compatible": {"length": v} for k, v in CAGE_RODS.items()},
+        **{f"{k}-compatible": {"length": v, "cage": "16mm"} for k, v in MINI_CAGE_RODS.items()},
+    },
 )
 class CageRod(OpticsPart):
-    """Ø6 mm cage rod (30 mm and 60 mm cages), built along +Z from end A
-    (z = 0) to end B; 4-40 tapped at both ends for stacking and end caps.
+    """Cage rod, built along +Z from end A (z = 0) to end B, tapped at
+    both ends for stacking and end caps: Ø6 mm ER-style (4-40) for the
+    30 mm and 60 mm cages, Ø4 mm SR-style (2-56) for the 16 mm cage.
 
     Source: https://www.thorlabs.com/standard-30-mm-cage-plates (Ø6 mm ER
-    rods, 30 mm cage); ER lengths 0.5"-12".
+    rods, 30 mm cage); ER lengths 0.5"-12";
+    https://www.thorlabs.com/thorproduct.cfm?partnumber=SR2 (Ø4 mm SR rods,
+    16 mm cage).
 
-    Estimated: tap depth 0.2", 0.3 mm end chamfers.
+    Estimated: tap depth 0.2", 0.3 mm end chamfers, the SR 2-56 end thread.
 
     Args:
         length: rod length (mm), 10 .. 610.
+        cage: ``30mm`` / ``60mm`` (Ø6 mm) or ``16mm`` (Ø4 mm).
     """
 
-    def __init__(self, length: Num(min=10, max=610, step=1) = 2 * IN):
+    def __init__(
+        self,
+        length: Num(min=10, max=610, step=1) = 2 * IN,
+        cage: OneOf[ROD_CAGES] = "30mm",
+    ):
         self._setup(
-            standard="Thorlabs ER-series compatible",
+            standard="Thorlabs ER / SR-series compatible",
             material="stainless 303",
-            estimated=["tap depth", "end chamfer"],
+            estimated=["tap depth", "end chamfer"]
+            + (["end thread"] if cage == "16mm" else []),
         )
         L = check_range(length, 10, 610, "length", "CageRod")
-        d = CAGES["30mm"]["rod_d"]
+        lookup(ROD_CAGES, cage, "cage", "CageRod")
+        d = CAGES[cage]["rod_d"]
+        thread = CAGES[cage]["rod_thread"]
         r, c = d / 2.0, 0.3
-        self.length, self.d = L, d
+        self.length, self.d, self.cage, self.thread = L, d, cage, thread
+        table = MINI_CAGE_RODS if cage == "16mm" else CAGE_RODS
         self.compatible = next(
-            (k for k, v in CAGE_RODS.items() if abs(v - L) < 0.05), None
+            (k for k, v in table.items() if abs(v - L) < 0.05), None
         )
         prof = [(0.0, 0.0), (r - c, 0.0), (r, c), (r, L - c), (r - c, L), (0.0, L)]
         g.revolve(self, prof)
         self.solid_volume = g.revolved_polygon_volume(prof)
         depth = min(CAGE_ROD_TAP_DEPTH, L / 2.0 - 1.5)
         self._tapped_hole(
-            "tap_a", (0, 0, 0), (0, 0, -1), "4-40", depth, x_axis=(1, 0, 0)
+            "tap_a", (0, 0, 0), (0, 0, -1), thread, depth, x_axis=(1, 0, 0)
         )
         self._tapped_hole(
-            "tap_b", (0, 0, L), (0, 0, 1), "4-40", depth, x_axis=(1, 0, 0)
+            "tap_b", (0, 0, L), (0, 0, 1), thread, depth, x_axis=(1, 0, 0)
         )
         self._anchor("axis", (0, 0, 0), (0, 0, 1), (1, 0, 0))
         self.add_interface(CageRodInterface(d=d, length=L), "axis")
         self._anchor("end_a", (0, 0, 0), (0, 0, -1), (1, 0, 0))
-        self.add_interface(CageRodEnd(d=d, thread="4-40"), "end_a")
+        self.add_interface(CageRodEnd(d=d, thread=thread), "end_a")
         self._anchor("end_b", (0, 0, L), (0, 0, 1), (1, 0, 0))
-        self.add_interface(CageRodEnd(d=d, thread="4-40"), "end_b")
+        self.add_interface(CageRodEnd(d=d, thread=thread), "end_b")
         self.paint(COLORS["stainless"])
 
     def describe(self) -> str:
-        return f"Ø6 mm cage rod, L = {self.length:g} mm"
+        return f"Ø{self.d:g} mm cage rod, L = {self.length:g} mm"
 
 
 PLATE_THICKNESS = {"standard": None, "thick": 0.50 * IN}
@@ -135,6 +157,16 @@ PLATE_THICKNESS = {"standard": None, "thick": 0.50 * IN}
             "system": "metric",
             "thickness": "standard",
         },
+        "SP02/M-compatible": {
+            "cage": "16mm",
+            "system": "metric",
+            "thickness": "standard",
+        },
+        "SP02-compatible": {
+            "cage": "16mm",
+            "system": "imperial",
+            "thickness": "standard",
+        },
     },
 )
 class CagePlate(OpticsPart):
@@ -145,13 +177,19 @@ class CagePlate(OpticsPart):
 
     Source: https://www.thorlabs.com/standard-30-mm-cage-plates (CP33:
     0.35" (8.9 mm) thick, 1.60" (40.6 mm) square, Ø6 mm rods on 30 mm,
-    side locking setscrews, SM1 bore, 8-32 / M4 post tap; CP33T 0.50").
+    side locking setscrews, SM1 bore, 8-32 / M4 post tap; CP33T 0.50");
+    https://www.thorlabs.com/thorproduct.cfm?partnumber=SP02 and
+    https://www.3doptix.com/catalog/optomechanics/cage-components/thorlabs/SP02
+    (SP02: SM05 bore, 8.89 mm (0.35") thick, 24.89 mm (0.98") square, 4-40
+    / M3 post tap, SM05RR ring; rods on 16 mm).
 
     Estimated: corner chamfer, rod bore clearance 0.05 mm, tap depths; the
-    60 mm plate's 2.80" size and 0.50" thickness.
+    60 mm plate's 2.80" size and 0.50" thickness; the 16 mm plate's 2-56 /
+    M2 locking setscrews. (One third-party listing gives 17.53 mm for the
+    SP02 rod spacing; the Thorlabs cage table says 16 mm, used here.)
 
     Args:
-        cage: ``30mm`` or ``60mm``.
+        cage: ``16mm`` (SM05), ``30mm`` (SM1) or ``60mm`` (SM2).
         system: taps ``metric`` (M4) or ``imperial`` (8-32).
         thickness: ``standard`` (0.35" / 0.50") or ``thick`` (0.50").
     """
@@ -190,8 +228,9 @@ class CagePlate(OpticsPart):
         self.solid_volume -= g.cyl(rm, t)
         self._thread(series, "female", t, 0.0)
         rb = d["rod_d"] / 2.0 + CAGE_ROD_CLEAR / 2.0
-        small = SYSTEM_THREADS[system][0]
-        a = screw_thread(small).tap_drill / 2.0
+        taps = CAGE_POST_TAP[cage]
+        small, lock = taps[system], taps["lock"][system]
+        a = screw_thread(lock).tap_drill / 2.0
         half = d["spacing"] / 2.0
         for k, (x, z) in enumerate(rod_positions(cage)):
             _bore_y(
@@ -218,16 +257,17 @@ class CagePlate(OpticsPart):
                 f"lock_{k}", (sx * s / 2.0, t / 2.0, h + z), (sx, 0, 0), (0, 1, 0)
             )
             self.add_interface(
-                TappedHole(thread=small, depth=s / 2.0 - half - rb), f"lock_{k}"
+                TappedHole(thread=lock, depth=s / 2.0 - half - rb), f"lock_{k}"
             )
         self._tapped_hole(
             "mount",
             (0, t / 2.0, 0),
             (0, 0, -1),
             small,
-            POST_TAP_DEPTH,
+            taps["depth"],
             x_axis=(1, 0, 0),
         )
+        self.post_thread, self.lock_thread = small, lock
         self._anchor("thread_front", (0, t, h), (0, 1, 0), (1, 0, 0))
         self.add_interface(
             SMThread(series=series, gender="female", length=t), "thread_front"
