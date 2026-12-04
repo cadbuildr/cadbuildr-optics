@@ -1,7 +1,7 @@
 [project]
 name = "cadbuildr-optics"
-version = "0.1.0"
-description = "Optomechanics for CADbuildr, compatible with the Thorlabs-style ecosystem: breadboards and table envelopes, 1/2\" posts and post holders, SM-threaded lens mounts and tubes, kinematic and rotation mounts, 30/60 mm cage systems, translation stage envelopes, spherical lenses as true solids and paraxial checks"
+version = "0.2.0"
+description = "Optomechanics for CADbuildr, compatible with the Thorlabs-style ecosystem: breadboards and table envelopes, 1/2\" posts and post holders, SM-threaded lens mounts and tubes, kinematic and rotation mounts, 16/30/60 mm cage systems, kinematic cage mirrors and XY translators, fibre adapters and collimators, irises, filter mounts, brackets and base plates, rotation platforms, translation stage envelopes, spherical lenses as true solids and paraxial checks"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10.0,<4.0.0"

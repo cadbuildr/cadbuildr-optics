@@ -1,6 +1,6 @@
 ---
 name: cadbuildr-optics
-description: Optomechanics with cadbuildr.optics, compatible with the Thorlabs-style ecosystem — breadboards (M6 on 25 mm / 1/4"-20 on 1") and optical-table envelopes, Ø1/2" posts, studs, post holders with height as a slider, pedestal holders and clamping forks, SM05/SM1/SM2 lens mounts, retaining rings, lens tubes, kinematic (KM100/KM200-style) and rotation mounts, 30/60 mm cage rods, plates (slide on rods) and cubes, translation stage envelopes, spherical lenses as true solids, mirrors, beamsplitter cubes, and paraxial checks (lensmaker, ABCD, afocal spacing, collimation, beam coaxiality).
+description: Optomechanics with cadbuildr.optics, compatible with the Thorlabs-style ecosystem — breadboards (M6 on 25 mm / 1/4"-20 on 1") and optical-table envelopes, Ø1/2" posts, studs, post holders with height as a slider, pedestal holders and clamping forks, SM05/SM1/SM2 lens mounts, retaining rings, lens tubes, kinematic (KM100/KM200-style) and rotation mounts, 16/30/60 mm cage rods, plates (slide on rods) and cubes, KCB1-style right-angle kinematic cage mirrors, CXY1-style cage XY translators, SM1/SM05 FC/PC, FC/APC and SMA fibre adapter plates, F220-style fibre collimators and AD11F adapters, SM1 lever irises, FMP1-style filter mounts, AP90-style right-angle brackets, BA1/BA2 base plates, RP01-style rotation platforms, post/holder beam-height plans, translation stage envelopes, spherical lenses as true solids, mirrors, beamsplitter cubes, and paraxial checks (lensmaker, ABCD, afocal spacing, collimation, beam coaxiality).
 ---
 
 # cadbuildr-optics
@@ -91,11 +91,65 @@ other bores of a sliding plate ride on their rods (no extra joint).
 `CageCube` ports: `port_front/back/left/right` (SM female); `platform`
 tap on top.
 
+16 mm (SM05) cage: `CagePlate("16mm", system)` (SP02-style, 4-40 / M3
+post tap) on `CageRod(length, "16mm")` (Ø4 mm SR-style); Ø6 mm rods are
+refused by a 16 mm plate.
+
+## Cage mounts
+
+```python
+kcb = KinematicCageMirror("imperial")      # +Y in, +X out; mirror front on the crossing
+for k, r in enumerate(in_rods):  asm.connect(r.interface("end_b"), kcb.interface(f"in_rod_{k}"))
+for k, r in enumerate(out_rods): asm.connect(r.interface("end_b"), kcb.interface(f"out_rod_{k}"))
+xy = CageXYMount(x=0.5, z=-0.2)            # SM1 ring on a planar joint, +/-1 mm (OutOfRange past it)
+cage_on_rods(asm, xy.body, rods, 40)       # the frame slides on 30 mm rods like a plate
+```
+
+Rod anchors on the KCB faces are clocked like a cage plate facing the
+body, so `cage_on_rods` on output rods gives a plate coaxial with +X.
+Tip / tilt is not a joint (neutral position).
+
+## Fibre
+
+```python
+asm.connect(FibreAdapterPlate("SM1", "FC/APC").interface("thread"), plate.interface("thread_front"), offset=-2)
+asm.connect(FibreConnectorEnvelope("FC/APC").interface("plug"), adapter.interface("fibre"))
+asm.connect(CollimatorAdapter().interface("thread"), plate.interface("thread_front"))
+asm.connect(FibreCollimator("F220FC-1550").interface("barrel"), adapter.interface("bore"), offset=5)
+```
+
+Adapter plates screw in like retaining rings (slider on the SM thread);
+the ferrule end lands on the plate's rear face (`optical_axis`, beam
+-Z). `FibrePort` refuses another connector family (FC/APC plug in an
+FC/PC port). The collimator slides in its bore (limited so the bore stays
+filled); `fibre_tip_z` + `focal_length` = `lens_z`.
+
+## Irises, filters, brackets, bases
+
+- `LeverIris(aperture)` (Ø0.8-12 mm, SM1D12D-style): `male` (shouldered)
+  into any SM1 female, `female` takes a tube or ring; `iris_lever_angle()`.
+- `FixedFilterMount(system)` (FMP1-style): `seat` takes a Ø1" optic up to
+  7.9 mm; `setscrew` and `mount` taps.
+- `RightAngleBracket(system)` (AP90-style): `face_<k>` taps (7), slots and
+  counterbores (`ScrewHole`), `foot` (planar on a table), `face`.
+- `BasePlate("BA1" | "BA2", system)`: `tap_<k>` for a `SetscrewStud` and
+  a post holder, `slot_<k>` for table screws, `foot`.
+
+## Beam height
+
+```python
+plans = post_height_plan(75.0, FixedLensMount().height, "metric")
+p = plans[0]   # {'post': 'TR30/M', 'holder': 'PH50/M', 'offset': 16.55, 'margin': ...}
+PostAssembly("metric", p["post_mm"], p["holder_mm"], p["offset"])
+```
+
 ## Stages
 
 `TranslationStage("ball" | "dovetail", system, position=mm)` — envelopes,
 real platform taps (`top_<k>`, 7 for MT1-style), slider limited to
-+/- 6.35 mm; `foot` is a `TableFoot`.
++/- 6.35 mm; `foot` is a `TableFoot`. `RotationPlatform(system, angle)`
+(RP01-style Ø2"): revolute platform, `top_<k>` taps (1/4"-20 + 4x 8-32 /
+M6 + M4), base `hole_<k>` counterbores, `foot`.
 
 ## Paraxial checks
 
@@ -117,5 +171,7 @@ catalogue by > 2 %.
 - `Breadboard` default draws countersunk holes (slow for big boards in the
   kernel): `hole_detail="plain"` or `"none"`.
 - Threads are cosmetic (major / minor diameters); `part.threads` lists them.
+- `CageXYMount`'s planar joint has no limits in foundation: the assembly
+  checks `x` / `z` against +/-1 mm itself.
 - `LA1951` (11.7 mm thick) is thicker than an LMR1 seat (7.1 mm): the seat
   rule warns `optic_too_thick`; use a lens tube.

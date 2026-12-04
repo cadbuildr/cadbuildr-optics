@@ -31,6 +31,17 @@ direction of travel / the optical axis for axis-style anchors.
   **revolute** joint, the fork swivels 360 degrees about the pedestal.
 * ``StageCarriage`` rides ``StageRail`` (translation stages, +Z along the
   travel): a slider limited to the stage travel.
+* ``FibrePort(connector)`` (a fibre receptacle face, +Z out along the
+  ferrule axis) takes ``FibrePlug(connector)`` (a connector's ferrule end
+  face, +Z back along the cable): rigid; FC/PC, FC/APC and SMA do not
+  mix (an FC/APC plug in an FC/PC port is refused).
+* ``CollimatorBody(d, length)`` (front end of a collimator housing, +Z
+  along the beam) in ``CollimatorBore(d, depth)`` (adapter front face, +Z
+  out): a **slider** -- the housing slides in its clamp bore, limited so
+  the bore stays filled.
+* ``XYCarrier`` (an XY translator's moving ring, +Z along the beam) in
+  ``XYSeat`` (its frame): a **planar** joint (``dx``, ``dy``); the
+  assembly checks the travel.
 """
 
 from __future__ import annotations
@@ -45,6 +56,10 @@ __all__ = [
     "CageRod",
     "CageRodBore",
     "CageRodEnd",
+    "CollimatorBody",
+    "CollimatorBore",
+    "FibrePlug",
+    "FibrePort",
     "ForkJaw",
     "OpticFace",
     "OpticSeat",
@@ -58,6 +73,8 @@ __all__ = [
     "TableFoot",
     "TableSurface",
     "TappedHole",
+    "XYCarrier",
+    "XYSeat",
     "same_thread",
 ]
 
@@ -204,6 +221,58 @@ class StageCarriage(Interface):
 
     PARAMS = ("kind", "travel")
     ROLE = "female"
+
+
+class FibrePort(Interface):
+    """A fibre connector receptacle (FC/PC, FC/APC, SMA): origin on the
+    receptacle face at the ferrule axis, +Z out along the axis toward the
+    plug. ``angle``: mechanical tilt of the ferrule bore (deg)."""
+
+    PARAMS = ("connector", "angle")
+    ROLE = "female"
+    AXISYMMETRIC = True
+
+
+class FibrePlug(Interface):
+    """The ferrule end face of a fibre connector: +Z back along the cable,
+    away from the port it plugs into."""
+
+    PARAMS = ("connector",)
+    ROLE = "male"
+    AXISYMMETRIC = True
+
+
+class CollimatorBore(Interface):
+    """A plain clamp bore for a cylindrical collimator housing: origin on
+    the front face, +Z out of it; ``depth`` of the bore."""
+
+    PARAMS = ("d", "depth")
+    ROLE = "female"
+    AXISYMMETRIC = True
+
+
+class CollimatorBody(Interface):
+    """A cylindrical collimator housing: origin on its front (beam) end,
+    +Z along the beam; ``length`` of the cylindrical barrel."""
+
+    PARAMS = ("d", "length")
+    ROLE = "male"
+    AXISYMMETRIC = True
+
+
+class XYSeat(Interface):
+    """The frame side of an XY translator: origin on the ring axis at the
+    neutral position, +Z along the beam."""
+
+    PARAMS = ("travel",)
+    ROLE = "female"
+
+
+class XYCarrier(Interface):
+    """The moving ring of an XY translator: origin on its axis, +Z along the beam."""
+
+    PARAMS = ("travel",)
+    ROLE = "male"
 
 
 def _a_is_parent(ctx: Any) -> bool:
@@ -398,3 +467,42 @@ def stage_travel(carriage, rail, ctx):
         return None
     half = float(rail.travel) / 2.0
     return Mate(limits=(-half, half))
+
+
+# --------------------------------------------------------------------------- #
+# fibre connectors and collimators
+# --------------------------------------------------------------------------- #
+
+
+@mate_rule(FibrePlug, FibrePort, flip=False)
+def plug_in_port(plug, port, ctx):
+    """A connectorized fibre in its receptacle (FC/PC, FC/APC, SMA)."""
+    ctx.require(
+        str(plug.connector) == str(port.connector),
+        f"a {plug.connector} connector does not fit a {port.connector} receptacle",
+    )
+    return None
+
+
+@mate_rule(CollimatorBody, CollimatorBore, joint="slider", flip=False)
+def collimator_in_bore(body, bore, ctx):
+    """A collimator housing in a clamp bore: slides along it (offset =
+    housing front end past the bore's front face), limited so the bore
+    stays filled."""
+    ctx.require(
+        same_value(body.d, bore.d, tol=0.1),
+        f"Ø{body.d} mm collimator does not fit a Ø{bore.d} mm bore",
+    )
+    if body.length is None or bore.depth is None:
+        return None
+    lo, hi = 0.0, float(body.length) - float(bore.depth)
+    ctx.require(hi >= 0.0, f"{float(body.length):.1f} mm housing is shorter than the bore")
+    if _a_is_parent(ctx):
+        return Mate(limits=(-hi, -lo))
+    return Mate(limits=(lo, hi))
+
+
+@mate_rule(XYCarrier, XYSeat, joint="planar", flip=False)
+def ring_in_xy_frame(carrier, seat, ctx):
+    """The translating ring of an XY mount in its frame (dx, dy)."""
+    return None

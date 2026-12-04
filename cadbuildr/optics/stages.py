@@ -8,25 +8,33 @@ holes and travel.
   (outer blocks; bearings, dovetail, springs and the lead screw inside
   are not modelled); the actuator is an envelope cylinder.
 
+* :class:`RotationPlatform` -- RP01-style Ø2" manual rotation platform
+  (2.45" square base, 0.63" platform height): the platform turns on a
+  **revolute** joint; 8-32 / 1/4"-20 (M4 / M6) platform taps.
+
 The travel is a **slider** joint (``StageCarriage`` on ``StageRail``)
 limited to +/- travel / 2 about mid travel, along the stage's +X.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Literal
 
 from cadbuildr.foundation import Assembly
-from cadbuildr.foundation.interfaces import PlaneFace
+from cadbuildr.foundation.interfaces import PivotHole, PivotPin, PlaneFace, ScrewHole
 from cadbuildr.foundation.library import Num, OneOf, assembly, part
 
 from . import _geom as g
 from ._base import COLORS, OpticsPart
 from .errors import OutOfRange, lookup
 from .interfaces import StageCarriage, StageRail, TableFoot
-from .tables import IN, STAGE_TAP_DEPTH, STAGES, SYSTEM_THREADS
+from .tables import COUNTERBORE, IN, STAGE_TAP_DEPTH, STAGES, SYSTEM_THREADS
 
 __all__ = [
+    "RotationPlatform",
+    "RotationPlatformBase",
+    "RotationPlatformTop",
     "StageActuatorEnvelope",
     "StageBaseEnvelope",
     "StagePlatformEnvelope",
@@ -256,3 +264,145 @@ class TranslationStage(Assembly):
         self.expose(self.base.interface("foot"), "foot")
         for k in range(len(stage_top_holes(kind))):
             self.expose(self.platform.interface(f"top_{k}"), f"top_{k}")
+
+
+# --------------------------------------------------------------------------- #
+# rotation platform (RP01-style)
+# --------------------------------------------------------------------------- #
+
+# Stated: Ø2" platform, 2.45" square base, 0.63" platform height.
+# Estimated: base / platform split, chamfers, corner inset, tap depth, the
+# platform tap pattern (centre large + four small on Ø1").
+RP01 = {"base": 2.45 * IN, "platform_d": 2.0 * IN, "height": 0.63 * IN, "platform_t": 0.25 * IN, "inset": 0.30 * IN, "tap_depth": 4.0}  # fmt: skip
+
+
+@part(
+    category="Optics/Stages",
+    name="Rotation platform base",
+    standard="RP01-style rotation platform base: 2.45\" square, counterbored corner holes",
+)
+class RotationPlatformBase(OpticsPart):
+    """Fixed base of a manual rotation platform: square block with four
+    counterbored clearance holes for 1/4"-20 / M6 cap screws into the
+    table, the bearing seat on top (``bearing``) and the table foot.
+
+    Source: https://www.thorlabs.com/thorproduct.cfm?partnumber=RP01
+    (2.45" square base, 0.63" platform height).
+
+    Estimated: base height 0.38", corner inset 0.30", 1 mm chamfers.
+
+    Args:
+        system: ``imperial`` (1/4"-20) or ``metric`` (M6) screws.
+    """
+
+    def __init__(self, system: System = "imperial"):
+        self._setup(standard="RP01-style base", material="aluminium 6061", estimated=["base height", "inset"])
+        if system not in SYSTEM_THREADS:
+            raise OutOfRange(f"RotationPlatformBase: system {system!r}; choose metric or imperial")
+        b, hb = RP01["base"], RP01["height"] - RP01["platform_t"]
+        self.system, self.size, self.height = system, b, hb
+        loop = g.chamfered_rect(b, b, 1.0)
+        g.extrude(self, loop, 0.0, hb)
+        self.solid_volume = g.loop_area(loop) * hb
+        large = SYSTEM_THREADS[system][1]
+        through_d, cb_d, cb_depth = COUNTERBORE[large]
+        a = b / 2.0 - RP01["inset"]
+        self.corner_holes = [(a, a), (-a, a), (-a, -a), (a, -a)]
+        g.circles(self, self.corner_holes, through_d / 2.0, -0.5, hb + 0.5, cut=True)
+        g.circles(self, self.corner_holes, cb_d / 2.0, hb - cb_depth, hb + 0.5, cut=True)
+        self.solid_volume -= 4 * (g.cyl(through_d / 2.0, hb - cb_depth) + g.cyl(cb_d / 2.0, cb_depth))
+        for k, (x, y) in enumerate(self.corner_holes):
+            self._anchor(f"hole_{k}", (x, y, hb - cb_depth), (0, 0, 1), (1, 0, 0))
+            self.add_interface(ScrewHole(size=large, depth=hb - cb_depth), f"hole_{k}", group="holes")
+        self._anchor("bearing", (0, 0, hb), (0, 0, 1), (1, 0, 0))
+        self.add_interface(PivotHole(d=RP01["platform_d"]), "bearing")
+        self._anchor("foot", (0, 0, 0), (0, 0, -1), (1, 0, 0))
+        self.add_interface(TableFoot(), "foot")
+        self.paint(COLORS["anodized"])
+
+
+@part(
+    category="Optics/Stages",
+    name="Rotation platform top",
+    standard="RP01-style Ø2\" rotating platform, 8-32 (M4) and 1/4\"-20 (M6) taps",
+)
+class RotationPlatformTop(OpticsPart):
+    """Rotating Ø2" platform: chamfered disk with a 1/4"-20 (M6) tap at
+    the centre and four 8-32 (M4) taps on a Ø1" circle (group ``top``).
+    The 2 deg graduation is not drawn.
+
+    Source: https://www.thorlabs.com/thorproduct.cfm?partnumber=RP01
+    (Ø2" platform, 8-32 (M4) and 1/4"-20 (M6) platform taps).
+
+    Estimated: platform thickness 0.25", tap pattern and depth.
+
+    Args:
+        system: ``imperial`` or ``metric`` taps.
+    """
+
+    def __init__(self, system: System = "imperial"):
+        self._setup(standard="RP01-style platform", material="aluminium 6061", estimated=["thickness", "tap pattern"])
+        if system not in SYSTEM_THREADS:
+            raise OutOfRange(f"RotationPlatformTop: system {system!r}; choose metric or imperial")
+        R, t, c = RP01["platform_d"] / 2.0, RP01["platform_t"], 0.5
+        self.system, self.d, self.thickness = system, 2 * R, t
+        prof = [(0.0, 0.0), (R, 0.0), (R, t - c), (R - c, t), (0.0, t)]
+        g.revolve(self, prof)
+        self.solid_volume = g.revolved_polygon_volume(prof)
+        small, large = SYSTEM_THREADS[system]
+        taps = [((0.0, 0.0), large)] + [
+            ((0.5 * IN * math.cos(a), 0.5 * IN * math.sin(a)), small)
+            for a in (0.0, math.pi / 2, math.pi, 1.5 * math.pi)
+        ]
+        for k, ((x, y), th) in enumerate(taps):
+            self._tapped_hole(f"top_{k}", (x, y, t), (0, 0, 1), th, RP01["tap_depth"], group="top", x_axis=(1, 0, 0))
+        self._anchor("pivot", (0, 0, 0), (0, 0, -1), (1, 0, 0))
+        self.add_interface(PivotPin(d=2 * R), "pivot")
+        self._anchor("optical_axis", (0, 0, t), (0, 0, 1), (1, 0, 0))
+        self.paint(COLORS["aluminium"])
+
+
+@assembly(
+    category="Optics/Stages",
+    name="Rotation platform",
+    standard="Thorlabs RP01 / RP01/M compatible: Ø2\" manual rotation platform, 360 deg, 0.63\" platform height",
+    configurations={
+        "RP01-compatible": {"system": "imperial"},
+        "RP01/M-compatible": {"system": "metric"},
+        "RP01-compatible at 45 deg": {"system": "imperial", "angle": 45.0},
+    },
+)
+class RotationPlatform(Assembly):
+    """Manual rotation platform: the Ø2" platform turns on the base on a
+    **revolute** joint (``angle``, degrees, 360 deg continuous). Exposed:
+    ``foot`` (planar on a table), ``hole_<k>`` (base counterbores),
+    ``top_<k>`` (platform taps). The locking setscrew and the scale are
+    not drawn.
+
+    Source: https://www.thorlabs.com/thorproduct.cfm?partnumber=RP01
+
+    Args:
+        system: ``imperial`` or ``metric``.
+        angle: platform angle (degrees).
+    """
+
+    def __init__(
+        self,
+        system: System = "imperial",
+        angle: Num(min=-360, max=360, step=1, unit="deg") = 0.0,
+    ):
+        self.base = RotationPlatformBase(system)
+        self.platform = RotationPlatformTop(system)
+        self.ground(self.base)
+        self.connect(
+            self.platform.interface("pivot"),
+            self.base.interface("bearing"),
+            angle=math.radians(float(angle)),
+        )
+        self.angle = float(angle)
+        self.expose(self.base.interface("foot"), "foot")
+        for k in range(4):
+            self.expose(self.base.interface(f"hole_{k}"), f"hole_{k}")
+        for k in range(5):
+            self.expose(self.platform.interface(f"top_{k}"), f"top_{k}")
+        self.height = RP01["height"]

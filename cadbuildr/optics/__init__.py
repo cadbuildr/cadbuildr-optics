@@ -16,6 +16,16 @@ dimensions (vendor part numbers are used for compatibility only).
   the real taps and travel limits.
 * Optics (:mod:`.elements`): spherical lenses as true spherical caps,
   mirrors, beamsplitter cubes; paraxial checks (:mod:`.paraxial`).
+* Fibre (:mod:`.fibre`): SM1 / SM05 FC/PC, FC/APC and SMA adapter plates,
+  connector envelopes, F220-style collimators and their SM1 adapter.
+* Apertures (:mod:`.apertures`): SM1 lever iris, FMP1-style filter mount.
+* Brackets (:mod:`.brackets`): AP90-style right-angle plate, BA1 / BA2
+  base plates.
+* Cage mounts (:mod:`.cage_mounts`): KCB1-style right-angle kinematic cage
+  mirror, CXY1-style cage XY translator; 16 mm (SM05) cage plates and rods
+  in :mod:`.cage`.
+* Rotation platforms (:mod:`.stages`): RP01-style Ø2" platform.
+* Heights (:mod:`.heights`): post / holder plans for a target beam height.
 * Demos (:mod:`.demos`): mounted lens, beam expander, cage collimator.
 """
 
@@ -43,12 +53,29 @@ TOOLBAR = {
                 "KMAdjuster", "PivotBall", "RotationMount", "RotationMountHousing", "RotationMountRotor",
             ],
         },
-        {"id": "cage", "label": "Cage system", "items": ["CageRod", "CagePlate", "CageCube"]},
+        {
+            "id": "cage",
+            "label": "Cage system",
+            "items": [
+                "CageRod", "CagePlate", "CageCube", "KinematicCageMirror", "KCBBody", "KCBPlate", "FineAdjuster",
+                "CageXYMount", "CageXYFrame", "CageXYRing",
+            ],
+        },
+        {
+            "id": "fibre",
+            "label": "Fibre",
+            "items": ["FibreAdapterPlate", "FibreConnectorEnvelope", "FibreCollimator", "CollimatorAdapter"],
+        },
+        {"id": "apertures", "label": "Irises and filters", "items": ["LeverIris", "FixedFilterMount"]},
+        {"id": "brackets", "label": "Brackets and bases", "items": ["RightAngleBracket", "BasePlate"]},
         {"id": "tubes", "label": "Lens tubes", "items": ["LensTube", "LensTubeCoupler", "ThreadAdapter"]},
         {
             "id": "stages",
             "label": "Stages",
-            "items": ["TranslationStage", "StageBaseEnvelope", "StagePlatformEnvelope", "StageActuatorEnvelope"],
+            "items": [
+                "TranslationStage", "StageBaseEnvelope", "StagePlatformEnvelope", "StageActuatorEnvelope",
+                "RotationPlatform", "RotationPlatformBase", "RotationPlatformTop",
+            ],
         },
         {
             "id": "optics",
@@ -60,6 +87,8 @@ TOOLBAR = {
 }  # fmt: skip
 
 from . import interfaces  # noqa: E402,F401  (registers the mate rules)
+from .apertures import FixedFilterMount, LeverIris, iris_lever_angle  # noqa: E402
+from .brackets import BasePlate, RightAngleBracket  # noqa: E402
 from .breadboards import (
     HOLE_DETAIL,
     Breadboard,
@@ -73,6 +102,15 @@ from .cage import (
     cage_on_rods,
     rod_positions,
 )  # noqa: E402
+from .cage_mounts import (  # noqa: E402
+    CageXYFrame,
+    CageXYMount,
+    CageXYRing,
+    FineAdjuster,
+    KCBBody,
+    KCBPlate,
+    KinematicCageMirror,
+)
 from .demos import BeamExpander, CageCollimator, MountedLens, ring_offset  # noqa: E402
 from .elements import (  # noqa: E402
     BeamsplitterCube,
@@ -83,6 +121,13 @@ from .elements import (  # noqa: E402
     SphericalLens,
     lens_profile,
 )
+from .fibre import (  # noqa: E402
+    CollimatorAdapter,
+    FibreAdapterPlate,
+    FibreCollimator,
+    FibreConnectorEnvelope,
+)
+from .heights import axis_height, post_height_plan  # noqa: E402
 from .errors import (
     BeamPathError,
     OpticsError,
@@ -93,6 +138,10 @@ from .errors import (
 from .interfaces import (  # noqa: E402
     CageRodBore,
     CageRodEnd,
+    CollimatorBody,
+    CollimatorBore,
+    FibrePlug,
+    FibrePort,
     ForkJaw,
     OpticFace,
     OpticSeat,
@@ -106,6 +155,8 @@ from .interfaces import (  # noqa: E402
     TableFoot,
     TableSurface,
     TappedHole,
+    XYCarrier,
+    XYSeat,
 )
 from .interfaces import CageRod as CageRodAxis  # noqa: E402
 from .mounts import (  # noqa: E402
@@ -144,6 +195,9 @@ from .posts import (  # noqa: E402
 )
 from ._base import sm_thread  # noqa: E402
 from .stages import (  # noqa: E402
+    RotationPlatform,
+    RotationPlatformBase,
+    RotationPlatformTop,
     StageActuatorEnvelope,
     StageBaseEnvelope,
     StagePlatformEnvelope,
@@ -164,6 +218,11 @@ __all__ = [
     "SphericalLens", "StageActuatorEnvelope", "StageBaseEnvelope", "StageCarriage",
     "StagePlatformEnvelope", "StageRail", "StudEnd", "Surface", "TableFoot", "TableSurface",
     "TappedHole", "ThreadAdapter", "ThreadMismatch", "Thumbscrew", "TranslationStage", "UnknownSize",
+    "BasePlate", "CageXYFrame", "CageXYMount", "CageXYRing", "CollimatorAdapter", "CollimatorBody",
+    "CollimatorBore", "FibreAdapterPlate", "FibreCollimator", "FibreConnectorEnvelope", "FibrePlug",
+    "FibrePort", "FineAdjuster", "FixedFilterMount", "KCBBody", "KCBPlate", "KinematicCageMirror",
+    "LeverIris", "RightAngleBracket", "RotationPlatform", "RotationPlatformBase", "RotationPlatformTop",
+    "XYCarrier", "XYSeat", "axis_height", "iris_lever_angle", "post_height_plan",
     "afocal_spacing", "axis_pose", "beam_path_issues", "cage_on_rods", "collimation", "lens_profile",
     "lens_train", "lensmaker", "ring_offset", "rod_positions", "sm_thread", "system_matrix", "thick_lens",
 ]  # fmt: skip
